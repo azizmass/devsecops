@@ -1,0 +1,53 @@
+# Docker Compose file version
+version: "3.8"
+
+# Define the services (containers) to run
+services:
+  # --- PostgreSQL Database Service ---
+  db:
+    image: postgres:15
+    # Environment variables for the PostgreSQL container
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonarqube
+    # Mount a named volume to persist database data
+    volumes:
+      - sonarqube_db_data:/var/lib/postgresql/data
+    # Automatically restart the container unless it was manually stopped
+    restart: unless-stopped
+
+  # --- SonarQube Application Service ---
+  sonarqube:
+    image: sonarqube:lts-community
+    # This service depends on the 'db' service; it will start after 'db' is running
+    depends_on:
+      - db
+    # Map port 9000 on the host to port 9000 in the container
+    ports:
+      - "9000:9000"
+    # Environment variables for SonarQube to connect to the database
+    environment:
+      SONARQUBE_JDBC_URL: jdbc:postgresql://db:5432/sonarqube
+      SONARQUBE_JDBC_USERNAME: sonar
+      SONARQUBE_JDBC_PASSWORD: sonar
+    # Mount named volumes to persist SonarQube data, extensions, and logs
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    # Automatically restart the container
+    restart: unless-stopped
+    # Set resource limits (ulimits) required by SonarQube (Elasticsearch)
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+
+# Define the named volumes used by the services
+# These volumes are managed by Docker and persist data outside the container lifecycle
+volumes:
+  sonarqube_db_data: # For PostgreSQL data
+  sonarqube_data: # For SonarQube application data
+  sonarqube_extensions: # For SonarQube plugins
+  sonarqube_logs: # For SonarQube logs
